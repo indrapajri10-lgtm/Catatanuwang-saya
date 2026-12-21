@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>DompetKu — Catatan Keuangan</title>
+
+  <link id="pwa-manifest" rel="manifest" />
+  <link id="app-favicon" rel="icon" type="image/svg+xml" />
+  <link id="apple-touch-icon" rel="apple-touch-icon" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root {
+      --bg-dark: #0b1020;
+      --glass: rgba(17, 24, 39, 0.72);
+      --border: rgba(255, 255, 255, 0.12);
+    }
+
+    body {
+      background: radial-gradient(circle at top left, #1e1b4b 0%, var(--bg-dark) 55%, #060913 100%);
+      color: #f8fafc;
+      min-height: 100dvh;
+      padding-bottom: 5.5rem;
+    }
+
+    .glass-card {
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+    }
+
+    .currency-btn.is-active {
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(79, 70, 229, 0.4);
+    }
+
+    .nav-glass {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    #nav-sliding-pill {
+      width: calc((100% - 0.75rem) / 4);
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-tab.is-active .nav-icon-wrap {
+      background: linear-gradient(135deg, #4f46e5, #9333ea);
+      color: #fff;
+      transform: translateY(-2px) scale(1.06);
+      box-shadow: 0 6px 16px rgba(124, 58, 237, 0.45);
+    }
+
+    .nav-tab.is-active .nav-indicator {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+
+    .nav-indicator {
+      opacity: 0;
+      transform: scaleX(0.3);
+      transition: all 240ms ease;
+    }
+
+    @keyframes slideFromRight {
+      from { opacity: 0; transform: translateX(14px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes slideFromLeft {
+      from { opacity: 0; transform: translateX(-14px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .slide-from-right { animation: slideFromRight 220ms ease-out; }
+    .slide-from-left { animation: slideFromLeft 220ms ease-out; }
+  </style>
+</head>
+<body>
+  <div class="max-w-xl mx-auto px-4 pt-4 space-y-4">
+    <!-- Header -->
+    <header class="glass-card rounded-3xl p-4 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <img id="header-app-icon" alt="DompetKu" class="w-11 h-11 rounded-2xl shadow-lg shrink-0" />
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base tracking-tight truncate">DompetKu</h1>
+            <span id="offline-badge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
+              Offline
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 truncate">Isolasi IDR &amp; SAR • Offline-First</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          id="install-app-btn"
+          class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition"
+        >
+          <i class="fa-solid fa-download"></i>
+          <span>Download</span>
+        </button>
+
+        <div class="flex rounded-xl p-1 bg-slate-900/80 border border-white/10">
+          <button type="button" data-currency-btn="IDR" class="currency-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">IDR</button>
+          <button type="button" data-currency-btn="SAR" class="currency-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">SAR</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Ringkasan Saldo -->
+    <section class="grid grid-cols-2 gap-3">
+      <div class="glass-card rounded-2xl p-3.5 col-span-2 flex items-center justify-between">
+        <div>
+          <p class="text-xs text-slate-400">Saldo Bersih (<span class="active-curr-label">IDR</span>)</p>
+          <p id="summary-balance" class="text-2xl font-extrabold mt-0.5">Rp 0</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="flex items-center gap-1.5 text-xs bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-xl cursor-pointer">
+            <input type="checkbox" id="biometric-toggle" class="accent-indigo-500" />
+            <i class="fa-solid fa-fingerprint text-indigo-400"></i>
+          </label>
+          <button type="button" id="export-csv-btn" class="text-xs bg-white/10 hover:bg-white/15 px-3 py-1.5 rounded-xl font-medium">
+            CSV
+          </button>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-3">
+        <p class="text-[11px] text-emerald-400">Pemasukan</p>
+        <p id="summary-income" class="text-sm font-bold mt-0.5">Rp 0</p>
+      </div>
+      <div class="glass-card rounded-2xl p-3">
+        <p class="text-[11px] text-rose-400">Pengeluaran</p>
+        <p id="summary-expense" class="text-sm font-bold mt-0.5">Rp 0</p>
+      </div>
+      <div class="glass-card rounded-2xl p-3 col-span-2 flex items-center justify-between">
+        <span class="text-xs text-amber-300">Total Utang Aktif</span>
+        <span id="summary-debt" class="text-sm font-bold text-amber-300">Rp 0</span>
+      </div>
+    </section>
+
+    <!-- Form Tambah Transaksi -->
+    <section class="glass-card rounded-3xl p-4 space-y-3">
+      <h2 class="text-sm font-bold flex items-center justify-between">
+        <span>Tambah Transaksi</span>
+        <span class="text-[11px] font-normal text-indigo-300">Mata uang: <strong class="active-curr-label">IDR</strong></span>
+      </h2>
+
+      <form id="tx-form" class="space-y-3">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Jenis</label>
+            <select id="tx-type" class="w-full rounded-xl bg-slate-900/90 border border-white/10 px-3 py-2 text-sm">
+              <option value="expense">Keluar</option>
+              <option value="income">Masuk</option>
+              <option value="debt">Utang</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Akun</label>
+            <select id="tx-account" class="w-full rounded-xl bg-slate-900/90 border border-white/10 px-3 py-2 text-sm"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Nominal</label>
+            <input id="tx-amount" type="number" step="any" min="0" required placeholder="0" class="w-full rounded-xl bg-slate-900/90 border border-white/10 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Tanggal</label>
+            <input id="tx-date" type="date" required class="w-full rounded-xl bg-slate-900/90 border border-white/10 px-3 py-2 text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Kategori</label>
+          <select id="tx-category" class="w-full rounded-xl bg-slate-900/90 border border-white/10 px-3 py-2 text-sm"></select>
+          <div class="flex gap-2 mt-2">
+            <input id="new-category-input" type="text" placeholder="Kategori baru..." class="flex-1 rounded-xl bg-slate-900/70 border border-white/10 px-3 py-1.5 text-xs" />
+            <button type="button" id="add-category-btn" class="px-3 py-1.5 rounded-xl bg-indigo-600/90 hover:bg-indigo-500 text-xs font-semibold">
+              + Tambah
+            </button>
+          </div>
+        </div>
+
+        <div id="due-date-wrapper" class="hidden">
+          <label class="block text-[11px] text-amber-300 mb-1">Jatuh Tempo Utang</label>
+          <input id="tx-due-date" type="date" class="w-full rounded-xl bg-slate-900/90 border border-amber-400/30 px-3 py-2 text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Catatan</label>
+          <input id="tx-note" type="text" placeholder="Contoh: Makan siang / Transfer" class="w-full rounded-xl bg-slate-900/90 border border-white/10 px-3 py-2 text-sm" />
+        </div>
+
+        <div class="flex items-center justify-between gap-3">
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer bg-white/5 border border-white/10 px-3 py-2 rounded-xl">
+            <i class="fa-solid fa-paperclip text-indigo-400"></i>
+            <span>Lampiran Foto</span>
+            <input id="receipt-input" type="file" accept="image/*" class="hidden" />
+          </label>
+          <img id="receipt-preview" alt="Pratinjau" class="hidden w-11 h-11 rounded-xl object-cover border border-white/20" />
+        </div>
+
+        <button type="submit" class="w-full py-2.5 rounded-2xl font-semibold text-sm bg-gradient-to-r from-indigo-600 to-purple-600 hover:opacity-95 transition">
+          Simpan Transaksi
+        </button>
+      </form>
+    </section>
+
+    <!-- Rasio & Grafik Ringkasan (di bawah form Tambah Transaksi) -->
+    <section class="glass-card rounded-3xl p-4 space-y-3">
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-bold">Rasio Pemasukan vs Pengeluaran</span>
+        <span class="text-slate-400">
+          <strong id="ratio-income-label" class="text-emerald-400">0%</strong> /
+          <strong id="ratio-expense-label" class="text-rose-400">0%</strong>
+        </span>
+      </div>
+      <div class="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden flex">
+        <div id="ratio-income-bar" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+        <div id="ratio-expense-bar" class="bg-rose-500 h-full transition-all duration-300" style="width: 0%"></div>
+      </div>
+
+      <div class="h-48 pt-2">
+        <canvas id="summary-chart"></canvas>
+      </div>
+    </section>
+
+    <!-- Daftar Transaksi -->
+    <section id="tab-content-panel" class="glass-card rounded-3xl p-4 space-y-2.5">
+      <h2 class="text-sm font-bold">Riwayat Transaksi</h2>
+      <div id="tx-list" class="space-y-2"></div>
+    </section>
+  </div>
+
+  <!-- Floating Glassmorphism Bottom Nav -->
+  <nav class="fixed bottom-3 left-1/2 -translate-x-1/2 w-[min(94vw,30rem)] nav-glass rounded-2xl p-1.5 z-40" role="tablist">
+    <div id="nav-sliding-pill" class="absolute top-1.5 bottom-1.5 left-1.5 rounded-xl bg-white/10 pointer-events-none"></div>
+    <div class="relative grid grid-cols-4 gap-1">
+      <button type="button" data-nav-tab="income" class="nav-tab flex flex-col items-center py-1 text-[9px] font-semibold text-slate-300">
+        <span class="nav-indicator w-6 h-0.5 rounded-full bg-indigo-400 mb-1"></span>
+        <span class="nav-icon-wrap w-6 h-6 rounded-full flex items-center justify-center bg-white/10 transition">
+          <i class="fa-solid fa-arrow-down text-[10px]"></i>
+        </span>
+        <span class="mt-0.5">Masuk</span>
+      </button>
+
+      <button type="button" data-nav-tab="expense" class="nav-tab flex flex-col items-center py-1 text-[9px] font-semibold text-slate-300">
+        <span class="nav-indicator w-6 h-0.5 rounded-full bg-indigo-400 mb-1"></span>
+        <span class="nav-icon-wrap w-6 h-6 rounded-full flex items-center justify-center bg-white/10 transition">
+          <i class="fa-solid fa-arrow-up text-[10px]"></i>
+        </span>
+        <span class="mt-0.5">Keluar</span>
+      </button>
+
